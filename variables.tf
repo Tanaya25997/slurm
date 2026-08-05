@@ -22,13 +22,13 @@ variable "vpc_subnet_id" {
 variable "slurm_head_node_count" {
   description = "The number of slurm head nodes."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "slurm_head_node_type" {
   description = "The slurm head node instance type."
   type        = string
-  default     = "c1a.16x"
+  default     = "c1a.2x"
 }
 
 # This is only required when using an infiniband enabled instance type for the head nodes.
@@ -47,13 +47,13 @@ variable "slurm_head_node_reservation_id" {
 variable "slurm_login_node_count" {
   description = "The number of slurm login nodes."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "slurm_login_node_type" {
   description = "The slurm login node instance type."
   type        = string
-  default     = "c1a.16x"
+  default     = "c1a.2x"
 }
 
 variable "slurm_login_node_reservation_id" {
@@ -72,7 +72,7 @@ variable "slurm_login_node_ib_partition_id" {
 variable "slurm_nfs_node_type" {
   description = "The slurm nfs node instance type."
   type        = string
-  default     = "s1a.80x"
+  default     = "c1a.2x"
 }
 
 variable "slurm_nfs_home_size" {
@@ -103,6 +103,25 @@ variable "slurm_compute_node_count" {
   description = "The number of slurm compute nodes."
   type        = number
 }
+
+######## c1a compute nodes  #######
+variable "slurm_compute_node_c1a_type" {
+  description = "The slurm compute node instance type."
+  type        = string
+}
+
+variable "slurm_compute_node_c1a_count" {
+  description = "The number of slurm compute nodes."
+  type        = number
+}
+
+variable "slurm_compute_node_c1a_ib_partition_id" {
+  description = "The ib partition in which to create the c1a compute nodes."
+  type        = string
+  default     = null
+}
+
+######################
 
 # This is only required when using an infiniband enabled instance type for the compute nodes.
 variable "slurm_compute_node_ib_partition_id" {

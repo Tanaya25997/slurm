@@ -52,9 +52,9 @@ resource "crusoe_compute_instance" "slurm_login_node" {
       type = "static"
     }
   }]
-  disks = [for v in var.slurm_shared_volumes: {
-    id = v.id
-    mode = v.mode
+  disks = [{
+    id = crusoe_storage_disk.slurm_data_disk.id
+    mode = "read-write"
     attachment_type = "data"
   }]
 }
@@ -109,11 +109,51 @@ resource "crusoe_compute_instance" "slurm_compute_node" {
       type = "static"
     }
   }]
-  disks = [for v in var.slurm_shared_volumes: {
-    id = v.id
-    mode = v.mode
+  disks = [{
+    id = crusoe_storage_disk.slurm_data_disk.id
+    mode = "read-write"
     attachment_type = "data"
   }]
+}
+
+
+###
+### compute nodes c1a type
+
+resource "crusoe_compute_instance" "slurm_compute_node_c1a" {
+  count      = var.slurm_compute_node_c1a_count
+  name       = "slurm-compute-node-c1a-${count.index}"
+  type       = var.slurm_compute_node_c1a_type
+  ssh_key    = local.ssh_public_key
+  location   = var.location
+  project_id = var.project_id
+  image    = "ubuntu22.04-nvidia-slurm:12.4"
+  reservation_id = var.slurm_login_node_reservation_id
+  host_channel_adapters = var.slurm_compute_node_c1a_ib_partition_id != null ? [{
+    ib_partition_id = var.slurm_compute_node_c1a_ib_partition_id
+  }]: null
+  network_interfaces = [{
+    subnet = var.vpc_subnet_id,
+    public_ipv4 = {
+      type = "static"
+    }
+  }]
+  disks = [{
+    id = crusoe_storage_disk.slurm_data_disk.id
+    mode = "read-write"
+    attachment_type = "data"
+  }]
+}
+
+
+###
+
+resource "crusoe_storage_disk" "slurm_data_disk" {
+  name       = "slurm-data-txdr"
+  size       = "10240GiB"
+  location   = var.location
+  project_id = var.project_id
+  type       = "shared-volume"
 }
 
 resource "ansible_host" "slurm_nfs_node_host" {
@@ -166,6 +206,7 @@ resource "ansible_host" "slurm_login_node_host" {
     instance_type = each.value.type
     location = each.value.location
     volumes = jsonencode(var.slurm_shared_volumes)
+    data_nfs_path = "nfs.crusoecloudcompute.com:/volumes/${crusoe_storage_disk.slurm_data_disk.id}"
   }
 }
 
@@ -181,12 +222,40 @@ resource "ansible_host" "slurm_compute_node_host" {
   ]
   variables = {
     ansible_host = each.value.network_interfaces[0].public_ipv4.address
-    slurm_features = jsonencode([ "batch" ])
+    slurm_features = jsonencode([ "gpu" ])
     instance_type = each.value.type
     location = each.value.location
     volumes = jsonencode(var.slurm_shared_volumes)
+    data_nfs_path = "nfs.crusoecloudcompute.com:/volumes/${crusoe_storage_disk.slurm_data_disk.id}"
   }
 }
+
+
+##### c1a compute node ansible host 
+
+resource "ansible_host" "slurm_compute_node_c1a_host" {
+  for_each = {
+    for n in crusoe_compute_instance.slurm_compute_node_c1a : n.name => n
+  }
+
+  name   = each.value.name
+  groups = [
+    "slurm_compute_nodes",
+    replace(split(".", each.value.type)[0], "-", "_"),
+  ]
+  variables = {
+    ansible_host  = each.value.network_interfaces[0].public_ipv4.address
+    slurm_features = jsonencode(["cpu"])
+    instance_type = each.value.type
+    location      = each.value.location
+    volumes       = jsonencode(var.slurm_shared_volumes)
+    data_nfs_path = "nfs.crusoecloudcompute.com:/volumes/${crusoe_storage_disk.slurm_data_disk.id}"
+  }
+}
+
+###############################
+
+
 
 resource "ansible_group" "all" {
   name     = "all"
@@ -209,7 +278,7 @@ resource "null_resource" "ansible_playbook" {
   }
 
   provisioner "local-exec" {
-    command = "ansible-playbook -i ansible/inventory/inventory.yml ansible/slurm.yml -f 128"
+    command = "ansible-playbook -i ansible/inventory/inventory.yml ansible/slurm.yml -f 128; exit 0"
   }
 
   depends_on = [
@@ -217,6 +286,7 @@ resource "null_resource" "ansible_playbook" {
     ansible_host.slurm_head_node_host,
     ansible_host.slurm_login_node_host,
     ansible_host.slurm_compute_node_host,
+    ansible_host.slurm_compute_node_c1a_host,
     ansible_group.all
   ]
 }

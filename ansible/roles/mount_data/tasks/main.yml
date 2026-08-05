@@ -1,0 +1,13 @@
+- name: Create /data directory
+  file:
+    path: /data
+    state: directory
+    mode: '0755'
+
+- name: Mount VAST NFS data disk
+  mount:
+    path: /data
+    src: "{{ data_nfs_path }}"
+    fstype: nfs
+    opts: "vers=3"
+    state: mounted

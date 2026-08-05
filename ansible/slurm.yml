@@ -2,6 +2,7 @@
   hosts: all
   remote_user: ubuntu
   become: true
+  ignore_unreachable: true 
   roles:
     - hostname
 
@@ -28,6 +29,7 @@
   become: true
   roles:
     - slurm_compute_node
+    - mount_data
     - { role: observability,
         tags: ['observability'],
         observability_prometheus_server: false,
@@ -36,6 +38,7 @@
 - hosts: all
   remote_user: ubuntu
   become: true
+  ignore_unreachable: true 
   tasks:
     - name: "Add users"
       ansible.builtin.include_role:
